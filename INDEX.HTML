@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>真言宗住嚴院 修正會法則 - 互動讀誦</title>
+    <style>
+        :root {
+            --bg-color: #f4f1ea; /* 仿紙張底色 */
+            --text-color: #2c2c2c;
+            --accent-color: #6d5c52;
+            --kanji-font: "Kaiti TC", "楷體-繁", "BiauKai", serif;
+        }
+
+        body {
+            font-family: sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* 控制面板 */
+        .controls {
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.8);
+            border-bottom: 1px solid #ccc;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.9rem;
+        }
+
+        .toggle-group label {
+            margin-right: 15px;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        /* 主要顯示區 */
+        #display-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 20px;
+            cursor: pointer; /* 點擊任何地方都可換頁 */
+            transition: opacity 0.3s ease;
+        }
+
+        /* 文字樣式 */
+        .line {
+            margin: 10px 0;
+        }
+
+        .kanji {
+            font-family: var(--kanji-font);
+            font-size: 3.5rem;
+            font-weight: bold;
+            line-height: 1.2;
+            color: #000;
+        }
+
+        .katakana {
+            font-size: 1.5rem;
+            color: #555;
+            margin-bottom: 5px;
+        }
+
+        .romaji {
+            font-size: 1.2rem;
+            color: #888;
+            font-family: "Courier New", monospace;
+            text-transform: uppercase;
+        }
+
+        /* 隱藏樣式 */
+        .hidden {
+            display: none;
+        }
+
+        /* 底部導航條 */
+        .navigation {
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            background: rgba(0,0,0,0.05);
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 1.2rem;
+            background-color: var(--accent-color);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        button:active {
+            opacity: 0.8;
+        }
+
+        #progress {
+            font-size: 0.9rem;
+            color: #666;
+            align-self: center;
+        }
+
+        /* 手機版適配 */
+        @media (max-width: 600px) {
+            .kanji { font-size: 2.2rem; }
+            .katakana { font-size: 1.1rem; }
+            .romaji { font-size: 0.9rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="controls">
+        <div class="toggle-group">
+            <label><input type="checkbox" id="toggle-katakana" checked> 顯示片假名</label>
+            <label><input type="checkbox" id="toggle-romaji" checked> 顯示羅馬拼音</label>
+        </div>
+        <select id="section-select">
+            <option value="0">金剛界禮懺 (P.4)</option>
+            <option value="9">佛頂尊勝陀羅尼 (P.27)</option>
+        </select>
+    </div>
+
+    <div id="display-area" onclick="nextLine()">
+        <div class="line katakana" id="disp-katakana"></div>
+        <div class="line kanji" id="disp-kanji"></div>
+        <div class="line romaji" id="disp-romaji"></div>
+    </div>
+
+    <div class="navigation">
+        <button onclick="prevLine()">上一句</button>
+        <span id="progress">1 / 10</span>
+        <button onclick="nextLine()">下一句</button>
+    </div>
+
+    <script>
+        // 資料庫：這裡輸入PDF中的內容
+        // 為了示範，我提取了文檔中 P.4 (金剛界禮懺) 和 P.27 (佛頂尊勝陀羅尼) 的部分內容
+        // 羅馬拼音是根據文檔中的片假名轉譯的
+        const scriptures = [
+            // --- 金剛界禮懺 (Page 4-5) ---
+            { k: "ケケケケイレイショウチュウサンボヴ", c: "一切恭敬敬禮常住三寶", r: "KE KE KE KEI REI SHŌ CHŪ SAN BO VU" },
+            { k: "キベイシッポ ヤフ", c: "歸命十方一切佛", r: "KI BEI SHIP PO YA FU" },
+            { k: "イシンコウイセイセイギョウ", c: "以身口意清淨業", r: "I SHIN KŌ I SEI SEI GYŌ" },
+            { k: "サイシビョウハ ホテイシュ", c: "最勝妙法菩提眾", r: "SAI SHI BYŌ HA HO TEI SHU" },
+            { k: "インギン ガッショウキラケイレイ", c: "慇懃合掌恭敬禮", r: "IN GIN GAS SHŌ KI RA KEI REI" },
+            { k: "キベイティレイタアイヒロシャダフ", c: "歸命頂禮大悲毘盧遮那佛", r: "KI BEI TEI REI TA AI HI RO SHA DA FU" },
+            { k: "ブシリンカネショウチュウ", c: "無始輪廻諸有中", r: "BU SHI RIN KA NE SHŌ CHŪ" },
+            { k: "ジョフホサンウ サン カイ", c: "如佛菩薩所懺悔", r: "JO FU HO SAN U SAN KAI" },
+            { k: "シンコウ イギョウソウ セイザイ", c: "身口意業所生罪", r: "SHIN KŌ I GYŌ SŌ SEI ZAI" },
+            
+            // --- 佛頂尊勝陀羅尼 (Page 27) ---
+            // 注意：這裡直接採用文檔的獨特標音，例如 '曩謨' 標為 'ノウボ'
+            { k: "ノウボ バギャバテイ", c: "曩謨 婆 縛帝", r: "NŌ BO BA GYA BA TEI" },
+            { k: "タレイロキャ", c: "賴路枳也", r: "TA REI RO KYA" },
+            { k: "ハラチビシシュダヤ", c: "鉢羅底尾始瑟吒", r: "HA RA CHI BI SHI SHU DA YA" },
+            { k: "ボダヤ バギャバテイ", c: "野沒馱野 婆縛帝", r: "BO DA YA BA GYA BA TEI" },
+            { k: "タニヤタ オンビシュダヤ", c: "他你也佗 唵尾成馱野", r: "TA NI YA TA ON BI SHU DA YA" },
+            { k: "ビシュダヤ", c: "尾成馱野", r: "BI SHU DA YA" },
+            { k: "アサンマサマ サンマンタ", c: "娑麼娑麼 三滿路", r: "A SAN MA SA MA SAN MAN TA" },
+            { k: "ババ サ ソワ ランダ", c: "縛婆薩娑頗", r: "BA BA SA SO WA RAN DA" }
+        ];
+
+        let currentIndex = 0;
+
+        // DOM 元素
+        const elKanji = document.getElementById('disp-kanji');
+        const elKatakana = document.getElementById('disp-katakana');
+        const elRomaji = document.getElementById('disp-romaji');
+        const elProgress = document.getElementById('progress');
+        const elToggleKat = document.getElementById('toggle-katakana');
+        const elToggleRom = document.getElementById('toggle-romaji');
+        const elSelect = document.getElementById('section-select');
+
+        // 初始化
+        function render() {
+            const current = scriptures[currentIndex];
+            elKanji.textContent = current.c;
+            elKatakana.textContent = current.k;
+            elRomaji.textContent = current.r;
+            elProgress.textContent = `${currentIndex + 1} / ${scriptures.length}`;
+            
+            // 更新下拉選單位置（如果手動跳轉）
+            // 簡單判斷區間
+            if(currentIndex < 9) elSelect.value = "0";
+            else elSelect.value = "9";
+        }
+
+        // 導航功能
+        function nextLine() {
+            if (currentIndex < scriptures.length - 1) {
+                currentIndex++;
+                render();
+            }
+        }
+
+        function prevLine() {
+            if (currentIndex > 0) {
+                currentIndex--;
+                render();
+            }
+        }
+
+        // 鍵盤控制 (左右鍵 / 空白鍵)
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'ArrowRight' || e.code === 'Space') {
+                nextLine();
+            } else if (e.code === 'ArrowLeft') {
+                prevLine();
+            }
+        });
+
+        // 顯示開關
+        elToggleKat.addEventListener('change', (e) => {
+            elKatakana.classList.toggle('hidden', !e.target.checked);
+        });
+
+        elToggleRom.addEventListener('change', (e) => {
+            elRomaji.classList.toggle('hidden', !e.target.checked);
+        });
+
+        // 章節跳轉
+        elSelect.addEventListener('change', (e) => {
+            currentIndex = parseInt(e.target.value);
+            render();
+        });
+
+        // 啟動
+        render();
+
+    </script>
+</body>
+</html>
